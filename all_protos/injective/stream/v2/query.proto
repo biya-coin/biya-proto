@@ -17,7 +17,7 @@ message StreamRequest {
   BankBalancesFilter bank_balances_filter = 1 [ (gogoproto.nullable) = true ];
   // filter for subaccount deposits events
   SubaccountDepositsFilter subaccount_deposits_filter = 2
-      [ (gogoproto.nullable) = true ];
+  [ (gogoproto.nullable) = true ];
   // filter for spot trades events
   TradesFilter spot_trades_filter = 3 [ (gogoproto.nullable) = true ];
   // filter for derivative trades events
@@ -30,18 +30,21 @@ message StreamRequest {
   OrderbookFilter spot_orderbooks_filter = 7 [ (gogoproto.nullable) = true ];
   // filter for derivative orderbooks events
   OrderbookFilter derivative_orderbooks_filter = 8
-      [ (gogoproto.nullable) = true ];
+  [ (gogoproto.nullable) = true ];
   // filter for positions events
   PositionsFilter positions_filter = 9 [ (gogoproto.nullable) = true ];
   // filter for oracle prices events
   OraclePriceFilter oracle_price_filter = 10 [ (gogoproto.nullable) = true ];
-  // filter for order failures events
-  OrderFailuresFilter order_failures_filter = 11
-      [ (gogoproto.nullable) = true ];
-  // filter for conditional order trigger failures events
-  ConditionalOrderTriggerFailuresFilter
-      conditional_order_trigger_failures_filter = 12
-      [ (gogoproto.nullable) = true ];
+  // filter for spot leverage account events
+  SpotLeverageAccountFilter spot_leverage_account_filter = 11
+  [ (gogoproto.nullable) = true ];
+  // filter for spot leverage borrow events
+  SpotLeverageBorrowFilter spot_leverage_borrow_filter = 12
+  [ (gogoproto.nullable) = true ];
+  // filter for lending pool events
+  LendingPoolFilter lending_pool_filter = 13 [ (gogoproto.nullable) = true ];
+  // filter for spot leverage liquidation events
+  SpotLeverageLiquidationFilter spot_leverage_liquidation_filter = 14 [ (gogoproto.nullable) = true ];
 }
 
 message StreamResponse {
@@ -71,11 +74,14 @@ message StreamResponse {
   repeated OraclePrice oracle_prices = 12;
   // the current gas price when the block was processed (in chain format)
   string gas_price = 13;
-  // list of order failures updates
-  repeated OrderFailureUpdate order_failures = 14;
-  // list of conditional order trigger failures updates
-  repeated ConditionalOrderTriggerFailureUpdate
-      conditional_order_trigger_failures = 15;
+  // list of spot leverage account updates
+  repeated SpotLeverageAccountUpdate spot_leverage_accounts = 14;
+  // list of spot leverage borrow updates
+  repeated SpotLeverageBorrowUpdate spot_leverage_borrows = 15;
+  // list of lending pool updates
+  repeated LendingPoolUpdate lending_pools = 16;
+  // list of spot leverage liquidation events
+  repeated SpotLeverageLiquidationUpdate spot_leverage_liquidations = 17;
 }
 
 message OrderbookUpdate {
@@ -139,7 +145,7 @@ message SpotOrder {
   string market_id = 1;
   // the order details
   injective.exchange.v2.SpotLimitOrder order = 2
-      [ (gogoproto.nullable) = false ];
+  [ (gogoproto.nullable) = false ];
 }
 
 message DerivativeOrderUpdate {
@@ -158,7 +164,7 @@ message DerivativeOrder {
   string market_id = 1;
   // the order details
   injective.exchange.v2.DerivativeLimitOrder order = 2
-      [ (gogoproto.nullable) = false ];
+  [ (gogoproto.nullable) = false ];
   // whether the order is a market order
   bool is_market = 3;
 }
@@ -269,35 +275,6 @@ message DerivativeTrade {
   string trade_id = 11;
 }
 
-message OrderFailureUpdate {
-  // the account address
-  string account = 1;
-  // the order hash
-  string order_hash = 2;
-  // the client order ID
-  string cid = 3;
-  // the error code
-  uint32 error_code = 4;
-}
-
-message ConditionalOrderTriggerFailureUpdate {
-  // the market ID
-  string market_id = 1;
-  // the subaccount ID
-  string subaccount_id = 2;
-  // the mark price
-  string mark_price = 3 [
-    (gogoproto.customtype) = "cosmossdk.io/math.LegacyDec",
-    (gogoproto.nullable) = false
-  ];
-  // the order hash
-  string order_hash = 4;
-  // the client order ID
-  string cid = 5;
-  // the error code
-  string error_description = 6;
-}
-
 message TradesFilter {
   // list of subaccount IDs to filter by
   repeated string subaccount_ids = 1;
@@ -335,18 +312,173 @@ message SubaccountDepositsFilter {
 }
 
 message OraclePriceFilter {
-  // list of symbols to filter by
+  // list of symbol to filter by
   repeated string symbol = 1;
 }
 
-message OrderFailuresFilter {
-  // list of account addresses to filter by
-  repeated string accounts = 1;
-}
-
-message ConditionalOrderTriggerFailuresFilter {
+message SpotLeverageAccountFilter {
   // list of subaccount IDs to filter by
   repeated string subaccount_ids = 1;
-  // list of market IDs to filter by
-  repeated string market_ids = 2;
+}
+
+message SpotLeverageBorrowFilter {
+  // list of subaccount IDs to filter by
+  repeated string subaccount_ids = 1;
+  // list of denoms to filter by
+  repeated string denoms = 2;
+}
+
+message LendingPoolFilter {
+  // list of denoms to filter by
+  repeated string denoms = 1;
+}
+
+message SpotLeverageAccountUpdate {
+  // the subaccount ID
+  string subaccount_id = 1;
+  // whether leverage is enabled
+  bool enabled = 2;
+  // account status
+  int32 status = 3;
+  // account equity (in USDT)
+  string account_equity = 4 [
+    (gogoproto.customtype) = "cosmossdk.io/math.LegacyDec",
+    (gogoproto.nullable) = false
+  ];
+  // maintenance margin requirement (in USDT)
+  string maintenance_margin = 5 [
+    (gogoproto.customtype) = "cosmossdk.io/math.LegacyDec",
+    (gogoproto.nullable) = false
+  ];
+  // margin ratio
+  string margin_ratio = 6 [
+    (gogoproto.customtype) = "cosmossdk.io/math.LegacyDec",
+    (gogoproto.nullable) = false
+  ];
+  // risk level
+  int32 risk_level = 7;
+  // last update timestamp
+  int64 last_update_time = 8;
+}
+
+message SpotLeverageBorrowUpdate {
+  // the subaccount ID
+  string subaccount_id = 1;
+  // the borrowed denom
+  string denom = 2;
+  // borrowed amount
+  string amount = 3 [
+    (gogoproto.customtype) = "cosmossdk.io/math.LegacyDec",
+    (gogoproto.nullable) = false
+  ];
+  // interest rate
+  string interest_rate = 4 [
+    (gogoproto.customtype) = "cosmossdk.io/math.LegacyDec",
+    (gogoproto.nullable) = false
+  ];
+  // accrued interest
+  string accrued_interest = 5 [
+    (gogoproto.customtype) = "cosmossdk.io/math.LegacyDec",
+    (gogoproto.nullable) = false
+  ];
+  // borrow timestamp
+  int64 borrow_time = 6;
+}
+
+message LendingPoolUpdate {
+  // the denom
+  string denom = 1;
+  // total supply
+  string total_supply = 2 [
+    (gogoproto.customtype) = "cosmossdk.io/math.LegacyDec",
+    (gogoproto.nullable) = false
+  ];
+  // total borrowed
+  string total_borrowed = 3 [
+    (gogoproto.customtype) = "cosmossdk.io/math.LegacyDec",
+    (gogoproto.nullable) = false
+  ];
+  // total shares
+  string total_shares = 4 [
+    (gogoproto.customtype) = "cosmossdk.io/math.LegacyDec",
+    (gogoproto.nullable) = false
+  ];
+  // utilization rate
+  string utilization_rate = 5 [
+    (gogoproto.customtype) = "cosmossdk.io/math.LegacyDec",
+    (gogoproto.nullable) = false
+  ];
+  // borrow rate (APR)
+  string borrow_rate = 6 [
+    (gogoproto.customtype) = "cosmossdk.io/math.LegacyDec",
+    (gogoproto.nullable) = false
+  ];
+  // supply rate (APR)
+  string supply_rate = 7 [
+    (gogoproto.customtype) = "cosmossdk.io/math.LegacyDec",
+    (gogoproto.nullable) = false
+  ];
+  // reserve amount
+  string reserve_amount = 8 [
+    (gogoproto.customtype) = "cosmossdk.io/math.LegacyDec",
+    (gogoproto.nullable) = false
+  ];
+}
+
+message SpotLeverageLiquidationFilter {
+  // list of subaccount IDs to filter by
+  repeated string subaccount_ids = 1;
+}
+
+message SpotLeverageLiquidationUpdate {
+  // the subaccount ID being liquidated
+  string subaccount_id = 1;
+  // liquidation details for each asset/debt
+  repeated SpotLeverageLiquidationDetail details = 2;
+  // total liquidation fee charged
+  string liquidation_fee = 3 [
+    (gogoproto.customtype) = "cosmossdk.io/math.LegacyDec",
+    (gogoproto.nullable) = false
+  ];
+  // remaining equity after liquidation
+  string remaining_equity = 4 [
+    (gogoproto.customtype) = "cosmossdk.io/math.LegacyDec",
+    (gogoproto.nullable) = false
+  ];
+  // risk level before liquidation
+  int32 risk_level_before = 5;
+  // risk level after liquidation
+  int32 risk_level_after = 6;
+  // margin ratio before liquidation
+  string margin_ratio_before = 7 [
+    (gogoproto.customtype) = "cosmossdk.io/math.LegacyDec",
+    (gogoproto.nullable) = false
+  ];
+  // margin ratio after liquidation
+  string margin_ratio_after = 8 [
+    (gogoproto.customtype) = "cosmossdk.io/math.LegacyDec",
+    (gogoproto.nullable) = false
+  ];
+  // timestamp of liquidation
+  int64 liquidation_time = 9;
+}
+
+message SpotLeverageLiquidationDetail {
+  // the denom being liquidated/repaid
+  string denom = 1;
+  // amount of debt repaid
+  string repaid_amount = 2 [
+    (gogoproto.customtype) = "cosmossdk.io/math.LegacyDec",
+    (gogoproto.nullable) = false
+  ];
+  // amount of collateral seized
+  string seized_collateral = 3 [
+    (gogoproto.customtype) = "cosmossdk.io/math.LegacyDec",
+    (gogoproto.nullable) = false
+  ];
+  // price used for liquidation (in USDT)
+  string liquidation_price = 4 [
+    (gogoproto.customtype) = "cosmossdk.io/math.LegacyDec",
+    (gogoproto.nullable) = false
+  ];
 }
